@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { KeyRound, UserCircle2, ArrowRight, Loader2, ShieldCheck, Mail } from "lucide-react";
+import { KeyRound, UserCircle2, ArrowRight, Loader2, ShieldCheck, Mail, Fingerprint, LockKeyhole } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function LoginForm() {
   const [step, setStep] = useState(1);
   const [carnet, setCarnet] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -44,8 +45,33 @@ export default function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Contraseña incorrecta");
-      // Advance to OTP step
+      
+      // Send OTP
+      const otpRes = await fetch("/api/auth/send-otp", { method: "POST" });
+      if (!otpRes.ok) throw new Error("Error enviando correo OTP");
+
       setStep(3);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOTP = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo: otp }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "OTP incorrecto");
+      
+      setStep(4);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -158,16 +184,61 @@ export default function LoginForm() {
           )}
 
           {step === 3 && (
-            <motion.div
+            <motion.form
               key="step3"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="text-center text-white py-8"
+              transition={{ duration: 0.3 }}
+              onSubmit={handleOTP}
+              className="flex flex-col gap-4"
             >
-              <Mail className="w-12 h-12 mx-auto text-purple-400 mb-4" />
-              <h3 className="text-xl font-medium mb-2">Fase 3: OTP</h3>
-              <p className="text-gray-400 text-sm">Próximamente en el siguiente paso.</p>
+              <div className="text-center mb-2">
+                <div className="w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <Mail className="w-6 h-6 text-purple-400" />
+                </div>
+                <h3 className="text-white font-medium">Revisa tu correo</h3>
+                <p className="text-gray-400 text-xs mt-1">Hemos enviado un código de seguridad a tu bandeja de entrada.</p>
+              </div>
+              
+              <div className="space-y-1">
+                <div className="relative">
+                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="text"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="Código de 6 dígitos"
+                    maxLength={6}
+                    className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all text-center tracking-widest text-lg"
+                    required
+                  />
+                </div>
+              </div>
+              
+              <button
+                type="submit"
+                disabled={loading || otp.length < 6}
+                className="mt-4 w-full bg-white text-black hover:bg-gray-100 rounded-xl py-3 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Validar Código"}
+              </button>
+            </motion.form>
+          )}
+
+          {step === 4 && (
+            <motion.div
+              key="step4"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="text-center py-6"
+            >
+              <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
+                <Fingerprint className="w-8 h-8 text-blue-400" />
+              </div>
+              <h3 className="text-white font-medium text-lg">Verificación Biométrica</h3>
+              <p className="text-gray-400 text-sm mt-2">Usa tu huella, FaceID o PIN del dispositivo para finalizar.</p>
             </motion.div>
           )}
         </AnimatePresence>
