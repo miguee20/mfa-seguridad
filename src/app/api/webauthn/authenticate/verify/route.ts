@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { supabase } from '@/lib/supabase';
 import { cookies } from 'next/headers';
+import { createSession } from '@/lib/session';
 
 export async function POST(request: Request) {
   try {
@@ -37,7 +38,11 @@ export async function POST(request: Request) {
       }).eq('id', cred.id);
 
       cookieStore.delete('webauthn_challenge');
-      cookieStore.set('mfa_step', '5', { httpOnly: true, path: '/' });
+      
+      // Get role and create session
+      const { data: user } = await supabase.from('usuarios').select('rol_id, roles(nombre)').eq('id', userId).single();
+      const rolNombre = (user?.roles as any)?.nombre || 'Desconocido';
+      await createSession(userId, user?.rol_id, rolNombre);
 
       return NextResponse.json({ verified: true });
     }
