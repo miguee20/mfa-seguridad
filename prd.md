@@ -96,7 +96,7 @@ create table webauthn_credenciales (
 
 ## 5. Datos de prueba (seed)
 
-Script de seed con Prisma (`prisma/seed.ts`) que inserta:
+Script de seed en TypeScript plano (`scripts/seed.ts`, ejecutado con `tsx` o `ts-node`) que usa el cliente de `@supabase/supabase-js` (con la Service Role Key) para insertar directo en las tablas:
 
 - Carnet `112233` — Rol: Administrador — correo de prueba con contraseña y credencial WebAuthn registrable en la demo.
 - Carnet `998877` — Rol: Usuario — mismo esquema.
@@ -122,12 +122,12 @@ Repetir opcionalmente con el usuario `998877` para mostrar el rol "Usuario".
 
 ## 7. Entorno y Control de Versiones
 
-- Proyecto único (Next.js), no hace falta separar carpetas de frontend/backend — pero sí mantener orden interno (`/app`, `/lib`, `/prisma`).
+- Proyecto único (Next.js), no hace falta separar carpetas de frontend/backend — pero sí mantener orden interno (`/app`, `/lib`, `/scripts`).
 - Git desde cero, comandos pensados para `cmd`:
   ```
   git init
   git add .
-  git commit -m "feat(setup): inicializa proyecto Next.js con Prisma y Tailwind"
+  git commit -m "feat(setup): inicializa proyecto Next.js con Supabase y Tailwind"
   ```
 - **Conventional commits obligatorio**, formato `tipo(ámbito): qué se hizo`. Ejemplos:
   - `feat(auth): implementa validación de contraseña con bcrypt`
