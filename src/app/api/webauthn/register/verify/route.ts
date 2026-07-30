@@ -1,0 +1,42 @@
+import { NextResponse } from 'next/server';
+import { verifyRegistrationResponse } from '@simplewebauthn/server';
+import { supabase } from '@/lib/supabase';
+import { cookies } from 'next/headers';
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const cookieStore = await cookies();
+    const userId = cookieStore.get('mfa_user_id')?.value;
+    const expectedChallenge = cookieStore.get('webauthn_challenge')?.value;
+
+    if (!userId || !expectedChallenge) return NextResponse.json({ message: 'Invalid session' }, { status: 400 });
+
+    const verification = await verifyRegistrationResponse({
+      response: body,
+      expectedChallenge,
+      expectedOrigin: request.headers.get('origin') || 'http://localhost:3000',
+      expectedRPID: process.env.NEXT_PUBLIC_RP_ID || 'localhost',
+    });
+
+    if (verification.verified && verification.registrationInfo) {
+      const { credential } = verification.registrationInfo;
+      
+      await supabase.from('webauthn_credenciales').insert({
+        usuario_id: userId,
+        credential_id: Buffer.from(credential.id).toString('base64url'),
+        public_key: '\\x' + Buffer.from(credential.publicKey).toString('hex'),
+        counter: credential.counter
+      });
+
+      cookieStore.delete('webauthn_challenge');
+      cookieStore.set('mfa_step', '5', { httpOnly: true, path: '/' });
+
+      return NextResponse.json({ verified: true });
+    }
+
+    return NextResponse.json({ verified: false }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
+}

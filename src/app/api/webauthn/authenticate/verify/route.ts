@@ -1,0 +1,49 @@
+import { NextResponse } from 'next/server';
+import { verifyAuthenticationResponse } from '@simplewebauthn/server';
+import { supabase } from '@/lib/supabase';
+import { cookies } from 'next/headers';
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const cookieStore = await cookies();
+    const userId = cookieStore.get('mfa_user_id')?.value;
+    const expectedChallenge = cookieStore.get('webauthn_challenge')?.value;
+
+    if (!userId || !expectedChallenge) return NextResponse.json({ message: 'Invalid session' }, { status: 400 });
+
+    const { data: cred } = await supabase.from('webauthn_credenciales')
+      .select('*')
+      .eq('credential_id', body.id)
+      .single();
+
+    if (!cred) return NextResponse.json({ message: 'Credencial no encontrada' }, { status: 404 });
+
+    const verification = await verifyAuthenticationResponse({
+      response: body,
+      expectedChallenge,
+      expectedOrigin: request.headers.get('origin') || 'http://localhost:3000',
+      expectedRPID: process.env.NEXT_PUBLIC_RP_ID || 'localhost',
+      credential: {
+        id: Buffer.from(cred.credential_id, 'base64url'),
+        publicKey: Buffer.from(cred.public_key.replace('\\x', ''), 'hex'),
+        counter: cred.counter,
+      },
+    });
+
+    if (verification.verified && verification.authenticationInfo) {
+      await supabase.from('webauthn_credenciales').update({
+        counter: verification.authenticationInfo.newCounter
+      }).eq('id', cred.id);
+
+      cookieStore.delete('webauthn_challenge');
+      cookieStore.set('mfa_step', '5', { httpOnly: true, path: '/' });
+
+      return NextResponse.json({ verified: true });
+    }
+
+    return NextResponse.json({ verified: false }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
+}
