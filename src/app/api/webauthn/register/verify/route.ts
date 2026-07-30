@@ -6,6 +6,10 @@ import { createSession } from '@/lib/session';
 
 export async function POST(request: Request) {
   try {
+    const host = request.headers.get('host') || 'localhost';
+    const rpID = host.split(':')[0];
+    const origin = request.headers.get('origin') || `http://${host}`;
+
     const body = await request.json();
     const cookieStore = await cookies();
     const userId = cookieStore.get('mfa_user_id')?.value;
@@ -16,8 +20,8 @@ export async function POST(request: Request) {
     const verification = await verifyRegistrationResponse({
       response: body,
       expectedChallenge,
-      expectedOrigin: request.headers.get('origin') || 'http://localhost:3000',
-      expectedRPID: process.env.NEXT_PUBLIC_RP_ID || 'localhost',
+      expectedOrigin: origin,
+      expectedRPID: rpID,
     });
 
     if (verification.verified && verification.registrationInfo) {
@@ -25,7 +29,7 @@ export async function POST(request: Request) {
       
       await supabase.from('webauthn_credenciales').insert({
         usuario_id: userId,
-        credential_id: Buffer.from(credential.id).toString('base64url'),
+        credential_id: credential.id,
         public_key: '\\x' + Buffer.from(credential.publicKey).toString('hex'),
         counter: credential.counter
       });

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { KeyRound, UserCircle2, ArrowRight, Loader2, ShieldCheck, Mail, Fingerprint, LockKeyhole } from "lucide-react";
+import { Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
 
@@ -94,43 +94,29 @@ export default function LoginForm() {
     setLoading(true);
     try {
       if (isWebauthnRegistered) {
-        // Authenticate
         const resp = await fetch('/api/webauthn/authenticate/generate-options');
         const opts = await resp.json();
-        
-        const authResp = await startAuthentication(opts);
-        
+        const authResp = await startAuthentication({ optionsJSON: opts });
         const verificationResp = await fetch('/api/webauthn/authenticate/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(authResp),
         });
-        
         const verification = await verificationResp.json();
-        if (verification.verified) {
-          window.location.href = '/dashboard'; // Will create this later
-        } else {
-          throw new Error("Fallo en la verificación biométrica");
-        }
+        if (verification.verified) window.location.href = '/dashboard';
+        else throw new Error("Fallo en la verificación biométrica");
       } else {
-        // Register
         const resp = await fetch('/api/webauthn/register/generate-options');
         const opts = await resp.json();
-        
-        const attResp = await startRegistration(opts);
-        
+        const attResp = await startRegistration({ optionsJSON: opts });
         const verificationResp = await fetch('/api/webauthn/register/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(attResp),
         });
-        
         const verification = await verificationResp.json();
-        if (verification.verified) {
-          window.location.href = '/dashboard';
-        } else {
-          throw new Error("Fallo en el registro biométrico");
-        }
+        if (verification.verified) window.location.href = '/dashboard';
+        else throw new Error("Fallo en el registro biométrico");
       }
     } catch (err: any) {
       setError(err.message || "Cancelado o error en el sensor");
@@ -139,205 +125,269 @@ export default function LoginForm() {
     }
   };
 
+  const getStatus = (nodeStep: number) => {
+    const activeMapping = { 1: step <= 2, 2: step === 3, 3: step === 4 };
+    const completedMapping = { 1: step > 2, 2: step > 3, 3: step > 4 };
+    if (completedMapping[nodeStep as keyof typeof completedMapping]) return 'completed';
+    if (activeMapping[nodeStep as keyof typeof activeMapping]) return 'active';
+    return 'pending';
+  };
+
+  const nexusNodes = [
+    { id: 1, title: 'Identidad', desc: 'Algo que sé (Contraseña/PIN)' },
+    { id: 2, title: 'Verificación', desc: 'Algo que tengo (Código OTP)' },
+    { id: 3, title: 'Confianza', desc: 'Algo que soy (Biometría)' }
+  ];
+
   return (
-    <div className="w-full max-w-md mx-auto p-8 rounded-3xl bg-white/10 backdrop-blur-2xl border border-white/20 shadow-[0_8px_32px_0_rgba(0,0,0,0.3)]">
-      <div className="flex flex-col items-center mb-8">
-        <div className="w-16 h-16 bg-gradient-to-tr from-blue-500 to-purple-500 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-purple-500/30">
-          <ShieldCheck className="w-8 h-8 text-white" />
+    <div className="flex flex-col md:flex-row w-full min-h-screen font-sans">
+      
+      {/* LEFT PANE: SECURITY NEXUS */}
+      <div className="w-full md:w-[40%] bg-[var(--color-navy-900)] text-white p-12 md:p-16 flex flex-col justify-center relative">
+        <div className="relative z-10 max-w-sm mx-auto w-full">
+          <div className="mb-20">
+            <h1 className="text-[10px] font-bold tracking-[0.2em] text-[var(--color-steel-gray)] uppercase mb-2">Autenticación</h1>
+            <p className="text-3xl font-light font-display">Proceso MFA</p>
+          </div>
+
+          <div className="relative">
+            {/* The vertical connection line */}
+            <div className="absolute left-3 top-2 bottom-2 w-[1px] bg-white/10 z-0"></div>
+
+            <div className="flex flex-col gap-12 relative z-10">
+              {nexusNodes.map((node) => {
+                const status = getStatus(node.id);
+                return (
+                  <div key={node.id} className="flex items-start gap-8 group">
+                    <div className="relative mt-1.5 flex flex-col items-center">
+                      
+                      {/* Node Circle */}
+                      <div className={cn(
+                        "w-6 h-6 rounded-full flex items-center justify-center relative z-10 transition-all duration-500",
+                        status === 'completed' ? "bg-[var(--color-secure-emerald)]" :
+                        status === 'active' ? "bg-[var(--color-auth-gold)]" :
+                        "bg-[var(--color-navy-900)] border border-white/20"
+                      )}>
+                        {status === 'active' && (
+                          <div className="absolute inset-0 rounded-full animate-pulse-3 pointer-events-none" />
+                        )}
+                        {status === 'completed' && <Check className="w-3.5 h-3.5 text-[var(--color-navy-900)]" />}
+                      </div>
+                      
+                      {/* Dynamic completion line */}
+                      {status === 'completed' && node.id !== 3 && (
+                        <motion.div 
+                          initial={{ height: 0 }} 
+                          animate={{ height: "48px" }} 
+                          transition={{ duration: 0.5 }}
+                          className="absolute top-6 w-[1px] bg-[var(--color-secure-emerald)] z-0" 
+                        />
+                      )}
+                    </div>
+                    
+                    <div className="flex flex-col">
+                      <h3 className={cn(
+                        "font-light text-xl transition-colors duration-300",
+                        status === 'active' ? "text-white" :
+                        status === 'completed' ? "text-[var(--color-secure-emerald)]" :
+                        "text-white/40"
+                      )}>
+                        {node.title}
+                      </h3>
+                      <p className="text-white/40 text-sm mt-1">{node.desc}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
-        <h2 className="text-2xl font-bold text-white tracking-tight">Acceso Seguro</h2>
-        <p className="text-gray-400 text-sm mt-2 text-center">Autenticación Multifactor Requerida</p>
       </div>
 
-      <AnimatePresence mode="wait">
-        {error && (
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mb-6 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center overflow-hidden break-words"
-          >
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="relative overflow-hidden">
-        <AnimatePresence mode="wait" custom={step}>
-          {step === 1 && (
-            <motion.form
-              key="step1"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              onSubmit={handleIdentify}
-              className="flex flex-col gap-4"
-            >
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider pl-1">Identificación</label>
-                <div className="relative">
-                  <UserCircle2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="text"
-                    value={carnet}
-                    onChange={(e) => setCarnet(e.target.value)}
-                    placeholder="Ingresa tu carnet"
-                    className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all"
-                    required
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={loading || !carnet}
-                className="mt-4 w-full bg-white text-black hover:bg-gray-100 rounded-xl py-3 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+      {/* RIGHT PANE: INTERACTIVE FORMS */}
+      <div className="w-full md:w-[60%] bg-[var(--color-clean-white)] flex flex-col justify-center p-12 md:p-24 z-20">
+        <div className="w-full max-w-sm mx-auto">
+          
+          <AnimatePresence mode="wait">
+            {error && (
+              <motion.div 
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mb-8 text-red-500 text-sm font-medium border-l-2 border-red-500 pl-4 py-1"
               >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
-                  <>Continuar <ArrowRight className="w-4 h-4" /></>
-                )}
-              </button>
-            </motion.form>
-          )}
+                {error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {step === 2 && (
-            <motion.form
-              key="step2"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              onSubmit={handlePassword}
-              className="flex flex-col gap-4"
-            >
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider pl-1">Contraseña</label>
-                <div className="relative">
-                  <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Ingresa tu contraseña"
-                    className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="flex gap-3 mt-4">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white font-medium transition-all"
+          <div className="relative">
+            <AnimatePresence mode="wait" custom={step}>
+              
+              {step === 1 && (
+                <motion.form
+                  key="step1"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  onSubmit={handleIdentify}
+                  className="flex flex-col gap-10"
                 >
-                  Volver
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || !password}
-                  className="flex-1 bg-white text-black hover:bg-gray-100 rounded-xl py-3 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-                >
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verificar"}
-                </button>
-              </div>
-            </motion.form>
-          )}
+                  <div>
+                    <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Identificación</h2>
+                    <p className="text-gray-500 text-sm">Ingresa tu número de carnet para continuar.</p>
+                  </div>
 
-          {step === 3 && (
-            <motion.form
-              key="step3"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              onSubmit={handleOTP}
-              className="flex flex-col gap-4"
-            >
-              <div className="text-center mb-2">
-                <div className="w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Mail className="w-6 h-6 text-purple-400" />
-                </div>
-                <h3 className="text-white font-medium">Revisa tu correo</h3>
-                <p className="text-gray-400 text-xs mt-1">Hemos enviado un código de seguridad a tu bandeja de entrada.</p>
-              </div>
-              
-              <div className="space-y-1">
-                <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="text"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    placeholder="Código de 6 dígitos"
-                    maxLength={6}
-                    className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all text-center tracking-widest text-lg font-mono"
-                    required
-                  />
-                </div>
-              </div>
-              
-              <button
-                type="submit"
-                disabled={loading || otp.length < 6}
-                className="mt-4 w-full bg-white text-black hover:bg-gray-100 rounded-xl py-3 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-              >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Validar Código"}
-              </button>
-            </motion.form>
-          )}
-
-          {step === 4 && (
-            <motion.div
-              key="step4"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              className="text-center py-4 flex flex-col items-center"
-            >
-              <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mb-4">
-                <Fingerprint className="w-8 h-8 text-blue-400" />
-              </div>
-              <h3 className="text-white font-medium text-lg">Verificación Biométrica</h3>
-              
-              {isWebauthnRegistered === null ? (
-                <div className="flex items-center gap-2 text-gray-400 mt-4">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Cargando estado...
-                </div>
-              ) : (
-                <>
-                  <p className="text-gray-400 text-sm mt-2 mb-6">
-                    {isWebauthnRegistered 
-                      ? "Usa tu huella, FaceID o PIN del dispositivo para finalizar."
-                      : "Este es un nuevo dispositivo. Debes registrarlo para continuar."}
-                  </p>
+                  <div className="space-y-2 border-b border-gray-300 focus-within:border-[var(--color-auth-gold)] transition-colors pb-1">
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Carnet</label>
+                    <input
+                      type="text"
+                      value={carnet}
+                      onChange={(e) => setCarnet(e.target.value)}
+                      placeholder="Ej. 123456"
+                      className="w-full bg-transparent py-1 text-lg text-[var(--color-navy-900)] placeholder:text-gray-300 focus:outline-none"
+                      required
+                    />
+                  </div>
                   
                   <button
-                    onClick={handleWebAuthn}
-                    disabled={loading}
-                    className="w-full bg-blue-600 text-white hover:bg-blue-500 rounded-xl py-3 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                    type="submit"
+                    disabled={loading || !carnet}
+                    className="mt-4 w-full bg-[var(--color-navy-900)] hover:bg-black text-white py-3.5 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                   >
-                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 
-                      isWebauthnRegistered ? "Validar Biometría" : "Registrar Dispositivo"}
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Siguiente"}
                   </button>
-                </>
+                </motion.form>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      
-      {/* Step Indicators */}
-      <div className="flex justify-center gap-2 mt-8">
-        {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className={cn(
-              "h-1.5 rounded-full transition-all duration-300",
-              step === i ? "w-8 bg-purple-500" : 
-              step > i ? "w-4 bg-purple-500/50" : "w-4 bg-white/10"
-            )}
-          />
-        ))}
+
+              {step === 2 && (
+                <motion.form
+                  key="step2"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  onSubmit={handlePassword}
+                  className="flex flex-col gap-10"
+                >
+                  <div>
+                    <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Contraseña</h2>
+                    <p className="text-gray-500 text-sm">Verificando identidad para: <span className="font-medium text-[var(--color-navy-900)]">{carnet}</span></p>
+                  </div>
+
+                  <div className="space-y-2 border-b border-gray-300 focus-within:border-[var(--color-auth-gold)] transition-colors pb-1">
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Contraseña</label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full bg-transparent py-1 text-lg text-[var(--color-navy-900)] placeholder:text-gray-300 focus:outline-none"
+                      required
+                    />
+                  </div>
+                  
+                  <div className="flex gap-4 mt-4">
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="px-6 py-3.5 text-xs uppercase tracking-widest text-gray-400 hover:text-[var(--color-navy-900)] font-medium transition-colors"
+                    >
+                      Atrás
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading || !password}
+                      className="flex-1 bg-[var(--color-navy-900)] hover:bg-black text-white py-3.5 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex items-center justify-center"
+                    >
+                      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Verificar"}
+                    </button>
+                  </div>
+                </motion.form>
+              )}
+
+              {step === 3 && (
+                <motion.form
+                  key="step3"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  onSubmit={handleOTP}
+                  className="flex flex-col gap-10"
+                >
+                  <div>
+                    <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Código de Seguridad</h2>
+                    <p className="text-gray-500 text-sm">Ingresa el código OTP enviado a tu correo.</p>
+                  </div>
+                  
+                  <div className="space-y-2 border-b border-gray-300 focus-within:border-[var(--color-auth-gold)] transition-colors pb-1">
+                    <input
+                      type="text"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                      placeholder="000000"
+                      maxLength={6}
+                      className="w-full bg-transparent py-2 text-center tracking-[0.5em] text-3xl font-mono text-[var(--color-navy-900)] placeholder:text-gray-200 focus:outline-none"
+                      required
+                    />
+                  </div>
+                  
+                  <button
+                    type="submit"
+                    disabled={loading || otp.length < 6}
+                    className="mt-4 w-full bg-[var(--color-navy-900)] hover:bg-black text-white py-3.5 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex items-center justify-center"
+                  >
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Validar"}
+                  </button>
+                </motion.form>
+              )}
+
+              {step === 4 && (
+                <motion.div
+                  key="step4"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="flex flex-col gap-10"
+                >
+                  <div>
+                    <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Biometría</h2>
+                    <p className="text-gray-500 text-sm">Último factor de autenticación requerido.</p>
+                  </div>
+                  
+                  <div className="py-8 flex flex-col items-center justify-center text-center">
+                    {isWebauthnRegistered === null ? (
+                      <div className="flex flex-col items-center gap-4 text-gray-400">
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span className="text-sm">Consultando estado...</span>
+                      </div>
+                    ) : (
+                      <div className="w-full flex flex-col items-center">
+                        <p className="text-sm text-gray-500 mb-8 max-w-[250px]">
+                          {isWebauthnRegistered 
+                            ? "Confirma tu identidad usando el sensor de tu dispositivo (WebAuthn)."
+                            : "Registra este dispositivo para habilitar el acceso seguro."}
+                        </p>
+                        
+                        <button
+                          onClick={handleWebAuthn}
+                          disabled={loading}
+                          className="w-full bg-[var(--color-navy-900)] hover:bg-black text-[var(--color-auth-gold)] py-4 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex justify-center items-center"
+                        >
+                          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 
+                            (isWebauthnRegistered ? "Escanear Biometría" : "Registrar Dispositivo")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+        </div>
       </div>
     </div>
   );

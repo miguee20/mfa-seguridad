@@ -6,6 +6,10 @@ import { createSession } from '@/lib/session';
 
 export async function POST(request: Request) {
   try {
+    const host = request.headers.get('host') || 'localhost';
+    const rpID = host.split(':')[0];
+    const origin = request.headers.get('origin') || `http://${host}`;
+
     const body = await request.json();
     const cookieStore = await cookies();
     const userId = cookieStore.get('mfa_user_id')?.value;
@@ -23,11 +27,11 @@ export async function POST(request: Request) {
     const verification = await verifyAuthenticationResponse({
       response: body,
       expectedChallenge,
-      expectedOrigin: request.headers.get('origin') || 'http://localhost:3000',
-      expectedRPID: process.env.NEXT_PUBLIC_RP_ID || 'localhost',
+      expectedOrigin: origin,
+      expectedRPID: rpID,
       credential: {
-        id: Buffer.from(cred.credential_id, 'base64url'),
-        publicKey: Buffer.from(cred.public_key.replace('\\x', ''), 'hex'),
+        id: cred.credential_id,
+        publicKey: new Uint8Array(Buffer.from(cred.public_key.replace('\\x', ''), 'hex')),
         counter: cred.counter,
       },
     });

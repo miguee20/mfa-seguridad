@@ -3,8 +3,11 @@ import { generateRegistrationOptions } from '@simplewebauthn/server';
 import { supabase } from '@/lib/supabase';
 import { cookies } from 'next/headers';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const host = request.headers.get('host') || 'localhost';
+    const rpID = host.split(':')[0];
+
     const cookieStore = await cookies();
     const userId = cookieStore.get('mfa_user_id')?.value;
     if (!userId) return NextResponse.json({ message: 'No userId' }, { status: 401 });
@@ -12,13 +15,13 @@ export async function GET() {
     const { data: user } = await supabase.from('usuarios').select('email').eq('id', userId).single();
 
     const options = await generateRegistrationOptions({
-      rpName: process.env.NEXT_PUBLIC_RP_NAME || 'MFA Demo',
-      rpID: process.env.NEXT_PUBLIC_RP_ID || 'localhost',
+      rpName: 'MFA Demo',
+      rpID: rpID,
       userID: new TextEncoder().encode(userId),
       userName: user?.email || 'user@demo.com',
       attestationType: 'none',
       authenticatorSelection: {
-        residentKey: 'preferred',
+        residentKey: 'discouraged',
         userVerification: 'preferred',
         authenticatorAttachment: 'platform',
       },

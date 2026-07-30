@@ -8,7 +8,7 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: ["mfa-demo-migue.loca.lt"],
 };
 
 export default withSerwist(nextConfig);
