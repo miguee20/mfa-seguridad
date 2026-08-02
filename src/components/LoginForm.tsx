@@ -145,7 +145,7 @@ export default function LoginForm() {
     <div className="flex flex-col md:flex-row w-full min-h-screen font-sans">
       
       {/* LEFT PANE: SECURITY NEXUS */}
-      <div className="w-full md:w-[40%] bg-[var(--color-navy-900)] text-white p-6 md:p-16 flex flex-col justify-center relative">
+      <div className="w-full md:w-[40%] bg-[var(--color-navy-900)] text-white p-8 pb-16 md:p-16 flex flex-col justify-center relative">
         <div className="relative z-10 max-w-sm mx-auto w-full">
           <div className="mb-6 md:mb-20">
             <h1 className="text-[10px] font-bold tracking-[0.2em] text-[var(--color-steel-gray)] uppercase mb-2">Autenticación</h1>
@@ -205,8 +205,7 @@ export default function LoginForm() {
 
       {/* RIGHT PANE: INTERACTIVE FORMS */}
       <div 
-        className="w-full md:w-[60%] flex flex-col justify-center p-6 md:p-24 z-20 min-h-[350px] border-t md:border-t-0 md:border-l border-white/10"
-        style={{ backgroundColor: '#0B1021', color: '#ffffff' }}
+        className="w-full md:w-[60%] bg-white flex flex-col justify-center p-8 pt-12 md:p-24 z-20 min-h-[350px] shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-none md:rounded-l-3xl rounded-t-3xl md:rounded-tr-none -mt-8 md:mt-0 relative"
       >
         <div className="w-full max-w-sm mx-auto">
           
@@ -219,58 +218,65 @@ export default function LoginForm() {
           )}
 
           <div className="relative">
+            <AnimatePresence mode="wait">
             {step === 1 && (
-              <div
-                className="flex flex-col gap-8 opacity-100"
+              <motion.div
+                key="step1"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="flex flex-col gap-8"
                 onKeyDown={(e) => e.key === 'Enter' && handleIdentify()}
               >
                 <div>
-                  <h2 className="text-2xl font-bold mb-2 font-display" style={{ color: '#ffffff' }}>Identificación</h2>
-                  <p className="text-sm font-medium" style={{ color: '#94A3B8' }}>Ingresa tu número de carnet para continuar.</p>
+                  <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Identificación</h2>
+                  <p className="text-gray-500 text-sm">Ingresa tu número de carnet para continuar.</p>
                 </div>
 
-                <div className="space-y-2 pb-2" style={{ borderBottom: '2px solid #EAB308' }}>
-                  <label className="text-xs font-bold uppercase tracking-widest block" style={{ color: '#EAB308' }}>Carnet</label>
+                <div className="space-y-2 border-b border-gray-300 focus-within:border-[var(--color-auth-gold)] transition-colors pb-1">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Carnet</label>
                   <input
                     type="text"
                     value={carnet}
                     onChange={(e) => setCarnet(e.target.value)}
                     placeholder="Ej. 112233"
-                    className="w-full py-2 text-xl font-bold focus:outline-none placeholder:text-slate-500"
-                    style={{ color: '#ffffff', backgroundColor: 'transparent' }}
+                    className="w-full bg-transparent py-2 text-xl font-medium text-[var(--color-navy-900)] placeholder:text-gray-300 focus:outline-none"
                   />
                 </div>
                 
                 <button
                   type="button"
                   onClick={handleIdentify}
-                  className="mt-4 w-full py-4 text-base tracking-widest font-bold uppercase transition-all flex items-center justify-center rounded-lg shadow-lg cursor-pointer active:scale-95"
-                  style={{ backgroundColor: '#EAB308', color: '#0B1021', opacity: 1 }}
+                  disabled={loading || !carnet}
+                  className="mt-4 w-full bg-[var(--color-navy-900)] hover:bg-black text-[var(--color-auth-gold)] py-4 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex items-center justify-center"
                 >
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin text-[#0B1021]" /> : "Siguiente"}
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Siguiente"}
                 </button>
-              </div>
+              </motion.div>
             )}
 
             {step === 2 && (
-              <div
-                className="flex flex-col gap-8 opacity-100"
+              <motion.div
+                key="step2"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="flex flex-col gap-8"
                 onKeyDown={(e) => e.key === 'Enter' && handlePassword()}
               >
                 <div>
-                  <h2 className="text-2xl font-bold mb-2 font-display" style={{ color: '#ffffff' }}>Contraseña</h2>
-                  <p className="text-sm font-medium" style={{ color: '#94A3B8' }}>Verificando identidad para: <span className="font-bold" style={{ color: '#EAB308' }}>{carnet}</span></p>
+                  <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Contraseña</h2>
+                  <p className="text-gray-500 text-sm">Verificando identidad para: <span className="font-semibold text-[var(--color-navy-900)]">{carnet}</span></p>
                 </div>
 
-                <div className="space-y-2 pb-2" style={{ borderBottom: '2px solid #EAB308' }}>
-                  <label className="text-xs font-bold uppercase tracking-widest block" style={{ color: '#EAB308' }}>Contraseña</label>
+                <div className="space-y-2 border-b border-gray-300 focus-within:border-[var(--color-auth-gold)] transition-colors pb-1">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Contraseña</label>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full py-2 text-xl font-bold focus:outline-none placeholder:text-slate-500"
-                    style={{ color: '#ffffff', backgroundColor: 'transparent' }}
+                    className="w-full bg-transparent py-2 text-xl font-medium text-[var(--color-navy-900)] placeholder:text-gray-300 focus:outline-none"
                   />
                 </div>
                 
@@ -278,72 +284,80 @@ export default function LoginForm() {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="px-6 py-3.5 text-xs uppercase tracking-widest font-bold transition-colors cursor-pointer"
-                    style={{ color: '#94A3B8' }}
+                    className="px-6 py-4 text-xs uppercase tracking-widest font-medium text-gray-400 hover:text-[var(--color-navy-900)] transition-colors"
                   >
                     Atrás
                   </button>
                   <button
                     type="button"
                     onClick={handlePassword}
-                    className="flex-1 py-4 text-base tracking-widest font-bold uppercase transition-all flex items-center justify-center rounded-lg shadow-lg cursor-pointer active:scale-95"
-                    style={{ backgroundColor: '#EAB308', color: '#0B1021', opacity: 1 }}
+                    disabled={loading || !password}
+                    className="flex-1 bg-[var(--color-navy-900)] hover:bg-black text-[var(--color-auth-gold)] py-4 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex items-center justify-center"
                   >
-                    {loading ? <Loader2 className="w-5 h-5 animate-spin text-[#0B1021]" /> : "Verificar"}
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verificar"}
                   </button>
                 </div>
-              </div>
+              </motion.div>
             )}
 
             {step === 3 && (
-              <div
-                className="flex flex-col gap-8 opacity-100"
+              <motion.div
+                key="step3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="flex flex-col gap-8"
                 onKeyDown={(e) => e.key === 'Enter' && handleOTP()}
               >
                 <div>
-                  <h2 className="text-2xl font-bold mb-2 font-display" style={{ color: '#ffffff' }}>Código de Seguridad</h2>
-                  <p className="text-sm font-medium" style={{ color: '#94A3B8' }}>Ingresa el código OTP enviado a tu correo.</p>
+                  <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Código de Seguridad</h2>
+                  <p className="text-gray-500 text-sm">Ingresa el código OTP enviado a tu correo.</p>
                 </div>
                 
-                <div className="space-y-2 pb-2" style={{ borderBottom: '2px solid #EAB308' }}>
+                <div className="space-y-2 border-b border-gray-300 focus-within:border-[var(--color-auth-gold)] transition-colors pb-1">
                   <input
                     type="text"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
                     placeholder="000000"
                     maxLength={6}
-                    className="w-full py-2 text-center tracking-[0.5em] text-3xl font-mono font-bold focus:outline-none placeholder:text-slate-600"
-                    style={{ color: '#ffffff', backgroundColor: 'transparent' }}
+                    className="w-full bg-transparent py-2 text-center tracking-[0.5em] text-3xl font-mono text-[var(--color-navy-900)] placeholder:text-gray-300 focus:outline-none"
                   />
                 </div>
                 
                 <button
                   type="button"
                   onClick={handleOTP}
-                  className="mt-4 w-full py-4 text-base tracking-widest font-bold uppercase transition-all flex items-center justify-center rounded-lg shadow-lg cursor-pointer active:scale-95"
-                  style={{ backgroundColor: '#EAB308', color: '#0B1021', opacity: 1 }}
+                  disabled={loading || otp.length < 6}
+                  className="mt-4 w-full bg-[var(--color-navy-900)] hover:bg-black text-[var(--color-auth-gold)] py-4 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex items-center justify-center"
                 >
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin text-[#0B1021]" /> : "Validar"}
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Validar"}
                 </button>
-              </div>
+              </motion.div>
             )}
 
             {step === 4 && (
-              <div className="flex flex-col gap-8 opacity-100">
+              <motion.div
+                key="step4"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="flex flex-col gap-10"
+              >
                 <div>
-                  <h2 className="text-2xl font-bold mb-2 font-display" style={{ color: '#ffffff' }}>Biometría</h2>
-                  <p className="text-sm font-medium" style={{ color: '#94A3B8' }}>Último factor de autenticación requerido.</p>
+                  <h2 className="text-2xl font-light text-[var(--color-navy-900)] mb-2 font-display">Biometría</h2>
+                  <p className="text-gray-500 text-sm">Último factor de autenticación requerido.</p>
                 </div>
                 
                 <div className="py-8 flex flex-col items-center justify-center text-center">
                   {isWebauthnRegistered === null ? (
-                    <div className="flex flex-col items-center gap-4 text-slate-400">
+                    <div className="flex flex-col items-center gap-4 text-gray-400">
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      <span className="text-sm font-medium">Consultando estado...</span>
+                      <span className="text-sm">Consultando estado...</span>
                     </div>
                   ) : (
                     <div className="w-full flex flex-col items-center">
-                      <p className="text-sm mb-8 max-w-[250px] font-medium" style={{ color: '#94A3B8' }}>
+                      <p className="text-sm text-gray-500 mb-8 max-w-[250px]">
                         {isWebauthnRegistered 
                           ? "Confirma tu identidad usando el sensor de tu dispositivo (WebAuthn)."
                           : "Registra este dispositivo para habilitar el acceso seguro."}
@@ -351,17 +365,18 @@ export default function LoginForm() {
                       
                       <button
                         onClick={handleWebAuthn}
-                        className="w-full py-4 text-base tracking-widest font-bold uppercase transition-all flex justify-center items-center rounded-lg shadow-lg cursor-pointer active:scale-95"
-                        style={{ backgroundColor: '#EAB308', color: '#0B1021', opacity: 1 }}
+                        disabled={loading}
+                        className="w-full bg-[var(--color-navy-900)] hover:bg-black text-[var(--color-auth-gold)] py-4 text-sm tracking-widest font-medium uppercase transition-all disabled:opacity-50 flex justify-center items-center"
                       >
-                        {loading ? <Loader2 className="w-5 h-5 animate-spin text-[#0B1021]" /> : 
+                        {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 
                           (isWebauthnRegistered ? "Escanear Biometría" : "Registrar Dispositivo")}
                       </button>
                     </div>
                   )}
                 </div>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
         </div>

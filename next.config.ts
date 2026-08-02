@@ -8,7 +8,7 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["mfa-demo-migue.loca.lt", "better-cats-divide.loca.lt", "*.loca.lt"],
+  allowedDevOrigins: ["mfa-demo-migue.loca.lt", "cold-ravens-arrive.loca.lt", "*.loca.lt"],
 };
 
 export default withSerwist(nextConfig);
