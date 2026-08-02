@@ -6,9 +6,17 @@ import { createSession } from '@/lib/session';
 
 export async function POST(request: Request) {
   try {
-    const host = request.headers.get('host') || 'localhost';
-    const rpID = host.split(':')[0];
-    const origin = request.headers.get('origin') || `http://${host}`;
+    const originHeader = request.headers.get('origin') || '';
+    let rpID = 'localhost';
+    let origin = 'http://localhost:3000';
+    if (originHeader) {
+      origin = originHeader;
+      try { rpID = new URL(originHeader).hostname; } catch(e) {}
+    } else {
+      const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || 'localhost';
+      rpID = host.split(':')[0];
+      origin = `http://${host}`;
+    }
 
     const body = await request.json();
     const cookieStore = await cookies();

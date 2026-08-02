@@ -48,7 +48,7 @@ async function main() {
     .from('usuarios')
     .upsert({
       carnet: '112233',
-      email: 'migueelsaalguero@gmail.com',
+      email: 'chrivill02777@gmail.com',
       password_hash: passwordHashAdmin,
       rol_id: adminRole.id
     }, { onConflict: 'carnet' });
@@ -57,7 +57,7 @@ async function main() {
     .from('usuarios')
     .upsert({
       carnet: '998877',
-      email: 'migueelsaalguero@gmail.com',
+      email: 'chrivill02777@gmail.com',
       password_hash: passwordHashUser,
       rol_id: userRole.id
     }, { onConflict: 'carnet' });
