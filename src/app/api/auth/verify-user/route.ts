@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { checkRateLimit, recordFailedAttempt, clearFailedAttempts } from '@/lib/rateLimit';
 
 export async function POST(request: Request) {
   try {
@@ -9,6 +10,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Carnet requerido' }, { status: 400 });
     }
 
+    const { locked, message, data: rateLimitData } = await checkRateLimit(carnet);
+    if (locked) {
+      return NextResponse.json({ message }, { status: 429 });
+    }
+
     const { data, error } = await supabase
       .from('usuarios')
       .select('id')
@@ -16,7 +22,12 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !data) {
-      return NextResponse.json({ message: 'Usuario no encontrado' }, { status: 404 });
+      const result = await recordFailedAttempt(carnet, rateLimitData);
+      if (result.locked) {
+        return NextResponse.json({ message: 'Cuenta bloqueada temporalmente por demasiados intentos fallidos.' }, { status: 429 });
+      } else {
+        return NextResponse.json({ message: `Usuario no encontrado. Quedan ${result.attemptsLeft} intentos.` }, { status: 404 });
+      }
     }
 
     return NextResponse.json({ success: true, message: 'Usuario encontrado' });

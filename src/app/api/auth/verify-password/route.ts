@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
+import { checkRateLimit, recordFailedAttempt, clearFailedAttempts } from '@/lib/rateLimit';
 
 export async function POST(request: Request) {
   try {
@@ -11,6 +12,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Carnet y contraseña requeridos' }, { status: 400 });
     }
 
+    const { locked, message, data: rateLimitData } = await checkRateLimit(carnet);
+    if (locked) {
+      return NextResponse.json({ message }, { status: 429 });
+    }
+
     const { data, error } = await supabase
       .from('usuarios')
       .select('id, password_hash')
@@ -18,14 +24,27 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !data) {
-      return NextResponse.json({ message: 'Usuario no encontrado' }, { status: 404 });
+      const result = await recordFailedAttempt(carnet, rateLimitData);
+      if (result.locked) {
+        return NextResponse.json({ message: 'Cuenta bloqueada temporalmente.' }, { status: 429 });
+      } else {
+        return NextResponse.json({ message: `Usuario no encontrado. Quedan ${result.attemptsLeft} intentos.` }, { status: 404 });
+      }
     }
 
     const isMatch = await bcrypt.compare(password, data.password_hash);
 
     if (!isMatch) {
-      return NextResponse.json({ message: 'Contraseña incorrecta' }, { status: 401 });
+      const result = await recordFailedAttempt(carnet, rateLimitData);
+      if (result.locked) {
+        return NextResponse.json({ message: 'Cuenta bloqueada temporalmente por demasiados intentos fallidos.' }, { status: 429 });
+      } else {
+        return NextResponse.json({ message: `Contraseña incorrecta. Quedan ${result.attemptsLeft} intentos.` }, { status: 401 });
+      }
     }
+    
+    // Contraseña correcta -> limpiamos intentos fallidos
+    await clearFailedAttempts(carnet);
 
     // Set temporary session for MFA progress
     const cookieStore = await cookies();
